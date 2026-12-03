@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tarik Tambang Matematika Cepat - Gim Layar Sentuh PID</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Tone.js untuk Efek Suara -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Transisi Mulus Tali Tambang */
+    .rope-mover {
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Efek Getar saat Jawaban Salah */
+    @keyframes shakeInput {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shakeInput 0.28s ease-in-out;
+    }
+
+    /* Efek Denyut Jawaban Benar */
+    @keyframes flashGreen {
+      0% { background-color: #bbf7d0; }
+      100% { background-color: #ffffff; }
+    }
+    .animate-correct {
+      animation: flashGreen 0.35s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+  <!-- HEADER KONTROL PERMAINAN -->
+  <header class="bg-white border-b-2 border-slate-200 px-4 py-2.5 shadow-sm z-20">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Judul -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-md">
+          <i class="fa-solid fa-calculator text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight">
+            Tarik Tambang <span class="text-orange-600">Matematika Cepat</span>
+          </h1>
+          <p class="text-xs text-slate-500 font-medium hidden sm:block">
+            Adu Cepat Berhitung 2 Tim di Papan Interaktif Digital (PID)
+          </p>
+        </div>
+      </div>
+
+      <!-- Pilihan Jenis Operasi & Tingkat Kesulitan -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="operationSelect" onchange="resetGame()" class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs sm:text-sm cursor-pointer focus:outline-none">
+          <option value="campuran">Operasi: Campuran (+, −, ×, ÷)</option>
+          <option value="tambah">Operasi: Penjumlahan (+)</option>
+          <option value="kurang">Operasi: Pengurangan (−)</option>
+          <option value="kali">Operasi: Perkalian (×)</option>
+          <option value="bagi">Operasi: Pembagian (÷)</option>
+        </select>
+
+        <select id="levelSelect" onchange="resetGame()" class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-bold text-xs sm:text-sm cursor-pointer focus:outline-none">
+          <option value="mudah">Tingkat: Mudah (Angka 1–20)</option>
+          <option value="sedang" selected>Tingkat: Sedang (Angka s.d. 50)</option>
+          <option value="tantangan">Tingkat: Tantangan (Angka s.d. 100)</option>
+        </select>
+
+        <button onclick="resetGame()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span>Mulai Ulang</span>
+        </button>
+
+        <button onclick="toggleFullScreen()" title="Mode Layar Penuh PID" class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer">
+          <i id="fullscreenIcon" class="fa-solid fa-expand text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ARENA VISUAL TARIK TAMBANG (BAGIAN ATAS LAYAR) -->
+  <section class="bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-100/70 border-b-4 border-slate-300 px-4 py-3 sm:py-4 relative overflow-hidden">
+    <div class="max-w-[1440px] mx-auto">
+      <!-- Baris Status Skor & Posisi -->
+      <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold mb-2">
+        <span class="px-3 py-1 rounded-xl bg-rose-600 text-white shadow-xs">
+          TIM MERAH: <strong id="scoreLeftDisplay">0</strong> Benar
+        </span>
+        <span class="text-slate-600 uppercase tracking-wider text-[11px] sm:text-xs font-bold">
+          Tarik Bendera ke Garis Timmu! (Selisih 6 Langkah)
+        </span>
+        <span class="px-3 py-1 rounded-xl bg-blue-600 text-white shadow-xs">
+          TIM BIRU: <strong id="scoreRightDisplay">0</strong> Benar
+        </span>
+      </div>
+
+      <!-- Jalur Tali Tambang -->
+      <div class="relative h-16 sm:h-20 bg-white/80 rounded-2xl border-2 border-slate-300 flex items-center justify-center overflow-hidden shadow-inner">
+        <!-- Garis Batas Menang Kiri -->
+        <div class="absolute left-[12%] top-0 bottom-0 w-1.5 bg-rose-500/70 border-r border-dashed border-rose-700 flex items-end justify-center pb-1">
+          <span class="text-[9px] font-extrabold text-rose-700 bg-rose-100 px-1 rounded">BATAS</span>
+        </div>
+
+        <!-- Garis Tengah -->
+        <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-300 -translate-x-1/2"></div>
+
+        <!-- Garis Batas Menang Kanan -->
+        <div class="absolute right-[12%] top-0 bottom-0 w-1.5 bg-blue-500/70 border-l border-dashed border-blue-700 flex items-end justify-center pb-1">
+          <span class="text-[9px] font-extrabold text-blue-700 bg-blue-100 px-1 rounded">BATAS</span>
+        </div>
+
+        <!-- Tali & Bendera Tengah yang Bergerak -->
+        <div id="ropeAssembly" class="rope-mover relative flex items-center justify-center w-full" style="transform: translateX(0%);">
+          <!-- Ikon Tim Kiri Menarik -->
+          <div class="flex items-center gap-1 text-rose-600 mr-2 shrink-0">
+            <i class="fa-solid fa-person-running text-2xl sm:text-3xl -scale-x-100"></i>
+            <i class="fa-solid fa-person-running text-2xl sm:text-3xl -scale-x-100"></i>
+          </div>
+
+          <!-- Tali Tambang -->
+          <div class="h-3 w-64 sm:w-96 bg-gradient-to-r from-amber-700 via-amber-600 to-amber-700 rounded-full border border-amber-900 relative flex items-center justify-center shadow-sm">
+            <!-- Bendera Penanda Tengah -->
+            <div class="w-6 h-9 bg-amber-400 border-2 border-slate-900 rounded-sm shadow-md flex items-center justify-center -mt-3">
+              <i class="fa-solid fa-flag text-slate-900 text-xs"></i>
+            </div>
+          </div>
+
+          <!-- Ikon Tim Kanan Menarik -->
+          <div class="flex items-center gap-1 text-blue-600 ml-2 shrink-0">
+            <i class="fa-solid fa-person-running text-2xl sm:text-3xl"></i>
+            <i class="fa-solid fa-person-running text-2xl sm:text-3xl"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARENA KALKULATOR & SOAL DUA SISI (TIM MERAH VS TIM BIRU) -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch">
+
+    <!-- ================= PANEL TIM KIRI (TIM MERAH) ================= -->
+    <div id="panelLeft" class="bg-white rounded-3xl border-4 border-rose-500 shadow-lg p-4 sm:p-5 flex flex-col justify-between">
+      <!-- Header Panel -->
+      <div class="flex items-center justify-between pb-2 border-b border-rose-100">
+        <span class="px-3 py-1 rounded-xl bg-rose-600 text-white font-display font-extrabold text-sm sm:text-base">
+          TIM MERAH (KIRI)
+        </span>
+        <span class="text-xs font-bold text-slate-400">Ketik angka lalu tekan OK</span>
+      </div>
+
+      <!-- Layar Soal & Kotak Input Jawaban -->
+      <div class="my-3 grid grid-cols-12 gap-2.5 items-center">
+        <div class="col-span-7 bg-rose-50 border-2 border-rose-200 rounded-2xl p-3 sm:p-4 text-center">
+          <span class="text-[11px] font-bold uppercase text-rose-500 block">Hitung Cepat:</span>
+          <span id="problemLeftText" class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 tracking-tight">
+            12 + 8 = ?
+          </span>
+        </div>
+
+        <div id="inputBoxLeft" class="col-span-5 bg-white border-4 border-rose-400 rounded-2xl p-3 sm:p-4 text-center shadow-inner">
+          <span class="text-[11px] font-bold uppercase text-slate-400 block">Jawabanmu:</span>
+          <span id="answerLeftDisplay" class="font-display font-extrabold text-2xl sm:text-4xl text-rose-600 min-h-[40px] inline-block">
+            _
+          </span>
+        </div>
+      </div>
+
+      <!-- Keypad Angka Besar Ramah Sentuhan PID -->
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="pressDigit('left', '1')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">1</button>
+        <button onclick="pressDigit('left', '2')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">2</button>
+        <button onclick="pressDigit('left', '3')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">3</button>
+        <button onclick="pressDigit('left', '4')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">4</button>
+        <button onclick="pressDigit('left', '5')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">5</button>
+        <button onclick="pressDigit('left', '6')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">6</button>
+        <button onclick="pressDigit('left', '7')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">7</button>
+        <button onclick="pressDigit('left', '8')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">8</button>
+        <button onclick="pressDigit('left', '9')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">9</button>
+        <button onclick="clearInput('left')" class="py-3 sm:py-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 border-b-4 border-amber-300 font-display font-extrabold text-base sm:text-lg text-amber-900 cursor-pointer">
+          <i class="fa-solid fa-delete-left"></i> Hapus
+        </button>
+        <button onclick="pressDigit('left', '0')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-rose-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">0</button>
+        <button onclick="submitAnswer('left')" class="py-3 sm:py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 border-b-4 border-rose-800 font-display font-extrabold text-lg sm:text-xl text-white shadow-sm cursor-pointer">
+          OK <i class="fa-solid fa-check ml-1"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= PANEL TIM KANAN (TIM BIRU) ================= -->
+    <div id="panelRight" class="bg-white rounded-3xl border-4 border-blue-500 shadow-lg p-4 sm:p-5 flex flex-col justify-between">
+      <!-- Header Panel -->
+      <div class="flex items-center justify-between pb-2 border-b border-blue-100">
+        <span class="px-3 py-1 rounded-xl bg-blue-600 text-white font-display font-extrabold text-sm sm:text-base">
+          TIM BIRU (KANAN)
+        </span>
+        <span class="text-xs font-bold text-slate-400">Ketik angka lalu tekan OK</span>
+      </div>
+
+      <!-- Layar Soal & Kotak Input Jawaban -->
+      <div class="my-3 grid grid-cols-12 gap-2.5 items-center">
+        <div class="col-span-7 bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 sm:p-4 text-center">
+          <span class="text-[11px] font-bold uppercase text-blue-500 block">Hitung Cepat:</span>
+          <span id="problemRightText" class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 tracking-tight">
+            15 + 9 = ?
+          </span>
+        </div>
+
+        <div id="inputBoxRight" class="col-span-5 bg-white border-4 border-blue-400 rounded-2xl p-3 sm:p-4 text-center shadow-inner">
+          <span class="text-[11px] font-bold uppercase text-slate-400 block">Jawabanmu:</span>
+          <span id="answerRightDisplay" class="font-display font-extrabold text-2xl sm:text-4xl text-blue-600 min-h-[40px] inline-block">
+            _
+          </span>
+        </div>
+      </div>
+
+      <!-- Keypad Angka Besar Ramah Sentuhan PID -->
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="pressDigit('right', '1')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">1</button>
+        <button onclick="pressDigit('right', '2')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">2</button>
+        <button onclick="pressDigit('right', '3')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">3</button>
+        <button onclick="pressDigit('right', '4')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">4</button>
+        <button onclick="pressDigit('right', '5')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">5</button>
+        <button onclick="pressDigit('right', '6')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">6</button>
+        <button onclick="pressDigit('right', '7')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">7</button>
+        <button onclick="pressDigit('right', '8')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">8</button>
+        <button onclick="pressDigit('right', '9')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">9</button>
+        <button onclick="clearInput('right')" class="py-3 sm:py-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 border-b-4 border-amber-300 font-display font-extrabold text-base sm:text-lg text-amber-900 cursor-pointer">
+          <i class="fa-solid fa-delete-left"></i> Hapus
+        </button>
+        <button onclick="pressDigit('right', '0')" class="py-3 sm:py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-50 active:scale-95 border-b-4 border-slate-300 font-display font-extrabold text-xl sm:text-2xl text-slate-800 cursor-pointer">0</button>
+        <button onclick="submitAnswer('right')" class="py-3 sm:py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 border-b-4 border-blue-800 font-display font-extrabold text-lg sm:text-xl text-white shadow-sm cursor-pointer">
+          OK <i class="fa-solid fa-check ml-1"></i>
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ================= MODAL PEMENANG ================= -->
+  <div id="winnerModal" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center border-4 border-amber-400 shadow-2xl">
+      <div class="w-20 h-20 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center mx-auto mb-3 text-4xl shadow-inner">
+        <i class="fa-solid fa-trophy"></i>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs uppercase">
+        Tali Tambang Berhasil Ditarik!
+      </span>
+      <h2 id="winnerTitleText" class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 mt-2 mb-2">
+        TIM MERAH MENANG!
+      </h2>
+      <p id="winnerStatsText" class="text-slate-600 font-medium text-sm sm:text-base mb-6">
+        Skor Akhir: Tim Merah 8 — Tim Biru 2
+      </p>
+      <button onclick="resetGame()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-display font-extrabold text-base sm:text-lg shadow-md transition cursor-pointer flex items-center justify-center gap-2">
+        <i class="fa-solid fa-play"></i>
+        <span>Main Ronde Berikutnya</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= LOGIKA GENERATOR SOAL & TARIK TAMBANG ================= -->
+  <script>
+    const WIN_THRESHOLD = 6; // Selisih 6 tarikan untuk menang
+
+    let ropeOffset = 0; // Negatif = menarik ke kiri (Merah), Positif = menarik ke kanan (Biru)
+    let scoreLeft = 0;
+    let scoreRight = 0;
+    let inputLeft = "";
+    let inputRight = "";
+    let problemLeft = { text: "", ans: 0 };
+    let problemRight = { text: "", ans: 0 };
+    let isGameOver = false;
+
+    // Efek Suara Tone.js
+    let synth = null;
+    function playSound(type) {
+      try {
+        if (Tone.context.state !== 'running') Tone.start();
+        if (!synth) synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        const now = Tone.now();
+        if (type === 'tap') {
+          synth.triggerAttackRelease("C5", "32n", now);
+        } else if (type === 'correct') {
+          synth.triggerAttackRelease(["E5", "G5", "B5"], "16n", now);
+        } else if (type === 'wrong') {
+          synth.triggerAttackRelease(["D3", "C3"], "8n", now);
+        } else if (type === 'win') {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "16n", now + 0.1);
+          synth.triggerAttackRelease(["G5", "C6"], "4n", now + 0.2);
+        }
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resetGame();
+    });
+
+    function resetGame() {
+      ropeOffset = 0;
+      scoreLeft = 0;
+      scoreRight = 0;
+      inputLeft = "";
+      inputRight = "";
+      isGameOver = false;
+
+      document.getElementById('winnerModal').classList.add('hidden');
+      document.getElementById('winnerModal').classList.remove('flex');
+
+      updateRopeAndScoreUI();
+      generateProblem('left');
+      generateProblem('right');
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateProblem(side) {
+      const opMode = document.getElementById('operationSelect').value;
+      const lvl = document.getElementById('levelSelect').value;
+
+      const ops = opMode === 'campuran'
+        ? ['tambah', 'kurang', 'kali', 'bagi']
+        : [opMode];
+      const chosenOp = ops[randInt(0, ops.length - 1)];
+
+      let a = 1, b = 1, ans = 0, text = "";
+
+      if (chosenOp === 'tambah') {
+        const maxVal = lvl === 'mudah' ? 15 : lvl === 'sedang' ? 45 : 99;
+        a = randInt(2, maxVal);
+        b = randInt(2, maxVal);
+        ans = a + b;
+        text = `${a} + ${b} = ?`;
+      } else if (chosenOp === 'kurang') {
+        const maxVal = lvl === 'mudah' ? 20 : lvl === 'sedang' ? 50 : 100;
+        a = randInt(8, maxVal);
+        b = randInt(1, a - 1);
+        ans = a - b;
+        text = `${a} − ${b} = ?`;
+      } else if (chosenOp === 'kali') {
+        const maxFactor = lvl === 'mudah' ? 6 : lvl === 'sedang' ? 10 : 15;
+        a = randInt(2, maxFactor);
+        b = randInt(2, maxFactor);
+        ans = a * b;
+        text = `${a} × ${b} = ?`;
+      } else if (chosenOp === 'bagi') {
+        const maxDiv = lvl === 'mudah' ? 6 : lvl === 'sedang' ? 10 : 12;
+        b = randInt(2, maxDiv);
+        ans = randInt(2, maxDiv);
+        a = b * ans; // Pastikan habis dibagi bulat
+        text = `${a} ÷ ${b} = ?`;
+      }
+
+      if (side === 'left') {
+        problemLeft = { text, ans };
+        inputLeft = "";
+        document.getElementById('problemLeftText').textContent = text;
+        document.getElementById('answerLeftDisplay').textContent = "_";
+      } else {
+        problemRight = { text, ans };
+        inputRight = "";
+        document.getElementById('problemRightText').textContent = text;
+        document.getElementById('answerRightDisplay').textContent = "_";
+      }
+    }
+
+    function pressDigit(side, digit) {
+      if (isGameOver) return;
+      playSound('tap');
+
+      if (side === 'left') {
+        if (inputLeft.length >= 4) return;
+        inputLeft += digit;
+        document.getElementById('answerLeftDisplay').textContent = inputLeft;
+      } else {
+        if (inputRight.length >= 4) return;
+        inputRight += digit;
+        document.getElementById('answerRightDisplay').textContent = inputRight;
+      }
+    }
+
+    function clearInput(side) {
+      if (isGameOver) return;
+      playSound('tap');
+
+      if (side === 'left') {
+        inputLeft = "";
+        document.getElementById('answerLeftDisplay').textContent = "_";
+      } else {
+        inputRight = "";
+        document.getElementById('answerRightDisplay').textContent = "_";
+      }
+    }
+
+    function submitAnswer(side) {
+      if (isGameOver) return;
+      const isLeft = side === 'left';
+      const rawVal = isLeft ? inputLeft : inputRight;
+      if (rawVal === "") return;
+
+      const userAns = parseInt(rawVal, 10);
+      const targetAns = isLeft ? problemLeft.ans : problemRight.ans;
+      const boxEl = document.getElementById(isLeft ? 'inputBoxLeft' : 'inputBoxRight');
+
+      if (userAns === targetAns) {
+        playSound('correct');
+        boxEl.classList.remove('animate-correct');
+        void boxEl.offsetWidth;
+        boxEl.classList.add('animate-correct');
+
+        if (isLeft) {
+          scoreLeft++;
+          ropeOffset--; // Tarik ke kiri
+        } else {
+          scoreRight++;
+          ropeOffset++; // Tarik ke kanan
+        }
+
+        updateRopeAndScoreUI();
+
+        if (Math.abs(ropeOffset) >= WIN_THRESHOLD) {
+          finishGame(ropeOffset < 0 ? 'left' : 'right');
+          return;
+        }
+
+        generateProblem(side);
+      } else {
+        playSound('wrong');
+        boxEl.classList.remove('animate-shake');
+        void boxEl.offsetWidth;
+        boxEl.classList.add('animate-shake');
+        clearInput(side);
+      }
+    }
+
+    function updateRopeAndScoreUI() {
+      document.getElementById('scoreLeftDisplay').textContent = scoreLeft;
+      document.getElementById('scoreRightDisplay').textContent = scoreRight;
+
+      // Setiap 1 poin selisih menggeser posisi tali sebesar 6% ke kiri atau kanan
+      const shiftPercent = ropeOffset * 6;
+      document.getElementById('ropeAssembly').style.transform = `translateX(${shiftPercent}%)`;
+    }
+
+    function finishGame(winnerSide) {
+      isGameOver = true;
+      playSound('win');
+
+      const isLeft = winnerSide === 'left';
+      const titleEl = document.getElementById('winnerTitleText');
+      titleEl.textContent = isLeft ? "TIM MERAH MENANG!" : "TIM BIRU MENANG!";
+      titleEl.className = `font-display font-extrabold text-2xl sm:text-4xl mt-2 mb-2 ${isLeft ? 'text-rose-600' : 'text-blue-600'}`;
+
+      document.getElementById('winnerStatsText').textContent =
+        `Total Jawaban Benar — Tim Merah: ${scoreLeft} | Tim Biru: ${scoreRight}`;
+
+      const modal = document.getElementById('winnerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function toggleFullScreen() {
+      const icon = document.getElementById('fullscreenIcon');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        icon.className = 'fa-solid fa-compress text-sm';
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+          icon.className = 'fa-solid fa-expand text-sm';
+        }
+      }
+    }
+  </script>
+</body>
+</html>
